@@ -1,0 +1,257 @@
+{
+  "entities": {
+    "Business": {
+      "title": "Business",
+      "description": "A business workspace owned by an authenticated user with its type-specific theme, social handles, and AI analysis profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Business name." },
+        "type": {
+          "type": "string",
+          "enum": ["salon", "restaurant", "clinic", "hospital", "cafe", "gym", "retail", "real_estate", "education", "services", "other"]
+        },
+        "city": { "type": "string" },
+        "website": { "type": "string" },
+        "language": { "type": "string" },
+        "description": { "type": "string" },
+        "bookingEnabled": { "type": "boolean" },
+        "autopilotEnabled": { "type": "boolean" },
+        "whatsappNumber": { "type": "string" },
+        "whatsappStatus": { "type": "string" },
+        "instagramHandle": { "type": "string" },
+        "instagramFollowers": { "type": "integer" },
+        "facebookPage": { "type": "string" },
+        "facebookFollowers": { "type": "integer" },
+        "aiSummary": { "type": "string" },
+        "aiTone": { "type": "string" },
+        "aiAudience": { "type": "array" },
+        "aiServices": { "type": "array" },
+        "aiUsp": { "type": "array" },
+        "aiContentPillars": { "type": "array" },
+        "aiLeadSources": { "type": "array" },
+        "aiChannels": { "type": "array" },
+        "aiKpis": { "type": "array" },
+        "setupPayments": { "type": "string" },
+        "setupOrders": { "type": "string" },
+        "setupFollowers": { "type": "string" },
+        "setupReviews": { "type": "string" },
+        "growthGoal": { "type": "string" },
+        "growthReviewPlan": { "type": "string" },
+        "growthRules": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Written via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "type", "language", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Customer enquiry or sales lead with optional AI lead score and WhatsApp follow-up message.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "source": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": { "type": "string", "enum": ["new", "contacted", "qualified", "won", "lost"] },
+        "aiScore": { "type": "integer" },
+        "aiReason": { "type": "string" },
+        "aiFollowup": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "name", "status", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Customer booking or clinic appointment slot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "service": { "type": "string" },
+        "staff": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "slotTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["booked", "confirmed", "completed", "no_show", "cancelled"] },
+        "source": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "customerName", "dateLabel", "slotTime", "status", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order, membership, visit booking, or payment tracking entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "items": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "fulfilled", "cancelled"] },
+        "paymentStatus": { "type": "string", "enum": ["unpaid", "paid", "refunded"] },
+        "paymentLink": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "customerName", "items", "amount", "status", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "Prescription": {
+      "title": "Prescription",
+      "description": "Digital prescription record for clinic and hospital businesses.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "patientPhone": { "type": "string" },
+        "age": { "type": "integer" },
+        "gender": { "type": "string" },
+        "diagnosis": { "type": "string" },
+        "medicinesText": { "type": "string" },
+        "advice": { "type": "string" },
+        "followupDate": { "type": "string" },
+        "doctor": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "patientName", "createdAt", "updatedAt"]
+    },
+    "Note": {
+      "title": "Note",
+      "description": "Per-business and per-customer note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "body": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "body", "pinned", "createdAt", "updatedAt"]
+    },
+    "ContentItem": {
+      "title": "ContentItem",
+      "description": "AI-generated short-form video script (Reels / Shorts) with scenes and caption.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "title": { "type": "string" },
+        "platform": { "type": "string" },
+        "durationSec": { "type": "integer" },
+        "hook": { "type": "string" },
+        "cta": { "type": "string" },
+        "postCaption": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "ready", "scheduled", "posted"] },
+        "hashtags": { "type": "array" },
+        "scenesText": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "title", "status", "createdAt", "updatedAt"]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "AI-generated content & market research report for a business.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "topic": { "type": "string" },
+        "trendsText": { "type": "array" },
+        "ideasText": { "type": "array" },
+        "keywords": { "type": "array" },
+        "competitorAngles": { "type": "array" },
+        "bestTimes": { "type": "array" },
+        "offers": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "topic", "createdAt", "updatedAt"]
+    },
+    "AudienceSnapshot": {
+      "title": "AudienceSnapshot",
+      "description": "Follower count snapshot per platform for tracking growth over time.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["instagram", "facebook", "youtube", "whatsapp", "google"] },
+        "followers": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "platform", "followers", "createdAt", "updatedAt"]
+    },
+    "AutopilotRun": {
+      "title": "AutopilotRun",
+      "description": "Recorded run of the AI marketing and operations autopilot.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "businessId": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "partial", "failed"] },
+        "stepsText": { "type": "array" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "businessId", "status", "summary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/businesses/{businessId}": {
+      "schema": { "$ref": "#/entities/Business" },
+      "description": "User-owned business workspaces."
+    },
+    "/users/{userId}/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/Lead" },
+      "description": "User-owned customer leads."
+    },
+    "/users/{userId}/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "User-owned appointments and bookings."
+    },
+    "/users/{userId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "User-owned orders and payment logs."
+    },
+    "/users/{userId}/prescriptions/{prescriptionId}": {
+      "schema": { "$ref": "#/entities/Prescription" },
+      "description": "User-owned clinic/hospital prescriptions."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User-owned customer notes."
+    },
+    "/users/{userId}/content/{contentId}": {
+      "schema": { "$ref": "#/entities/ContentItem" },
+      "description": "User-owned AI short video scripts."
+    },
+    "/users/{userId}/research/{researchId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "User-owned AI research reports."
+    },
+    "/users/{userId}/audience/{audienceId}": {
+      "schema": { "$ref": "#/entities/AudienceSnapshot" },
+      "description": "User-owned audience follower snapshots."
+    },
+    "/users/{userId}/autopilotRuns/{runId}": {
+      "schema": { "$ref": "#/entities/AutopilotRun" },
+      "description": "User-owned autopilot run history."
+    }
+  }
+}

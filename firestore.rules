@@ -1,0 +1,429 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isValidTime(t) {
+      return t is timestamp && t <= request.time;
+    }
+    function isValidStr(data, key, minLen, maxLen) {
+      return data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isOptBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+    function isOptInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+    function isOptStrList(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || data[key][0] is string)
+      );
+    }
+
+    // Entity Validators
+    function isValidBusiness(data, userId) {
+      return data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.type in ['salon', 'restaurant', 'clinic', 'hospital', 'cafe', 'gym', 'retail', 'real_estate', 'education', 'services', 'other'] &&
+        data.language is string && data.language.size() >= 1 && data.language.size() <= 40 &&
+        (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+        (!('website' in data) || (data.website is string && data.website.size() <= 300)) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+        (!('bookingEnabled' in data) || data.bookingEnabled is bool) &&
+        (!('autopilotEnabled' in data) || data.autopilotEnabled is bool) &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 30)) &&
+        (!('instagramHandle' in data) || (data.instagramHandle is string && data.instagramHandle.size() <= 80)) &&
+        (!('instagramFollowers' in data) || (data.instagramFollowers is int && data.instagramFollowers >= 0)) &&
+        (!('facebookPage' in data) || (data.facebookPage is string && data.facebookPage.size() <= 200)) &&
+        (!('facebookFollowers' in data) || (data.facebookFollowers is int && data.facebookFollowers >= 0)) &&
+        (!('aiSummary' in data) || (data.aiSummary is string && data.aiSummary.size() <= 2000)) &&
+        (!('aiTone' in data) || (data.aiTone is string && data.aiTone.size() <= 240)) &&
+        (!('aiAudience' in data) || (data.aiAudience is list && data.aiAudience.size() <= 16)) &&
+        (!('aiServices' in data) || (data.aiServices is list && data.aiServices.size() <= 24)) &&
+        (!('aiUsp' in data) || (data.aiUsp is list && data.aiUsp.size() <= 16)) &&
+        (!('aiContentPillars' in data) || (data.aiContentPillars is list && data.aiContentPillars.size() <= 16)) &&
+        (!('aiLeadSources' in data) || (data.aiLeadSources is list && data.aiLeadSources.size() <= 16)) &&
+        (!('aiChannels' in data) || (data.aiChannels is list && data.aiChannels.size() <= 16)) &&
+        (!('aiKpis' in data) || (data.aiKpis is list && data.aiKpis.size() <= 16)) &&
+        (!('growthRules' in data) || (data.growthRules is list && data.growthRules.size() <= 16));
+    }
+
+    function isValidLead(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'name', 1, 120) &&
+        isOptStr(data, 'phone', 30) &&
+        isOptStr(data, 'email', 120) &&
+        isOptStr(data, 'source', 80) &&
+        isOptStr(data, 'notes', 1000) &&
+        data.status in ['new', 'contacted', 'qualified', 'won', 'lost'] &&
+        isOptInt(data, 'aiScore', 0, 100) &&
+        isOptStr(data, 'aiReason', 500) &&
+        isOptStr(data, 'aiFollowup', 1000);
+    }
+
+    function isValidAppointment(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'customerName', 1, 120) &&
+        isOptStr(data, 'customerPhone', 30) &&
+        isOptStr(data, 'service', 160) &&
+        isOptStr(data, 'staff', 100) &&
+        isValidStr(data, 'dateLabel', 1, 40) &&
+        isValidStr(data, 'slotTime', 1, 20) &&
+        data.status in ['booked', 'confirmed', 'completed', 'no_show', 'cancelled'] &&
+        isOptStr(data, 'source', 40) &&
+        isOptStr(data, 'notes', 600);
+    }
+
+    function isValidOrder(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'customerName', 1, 120) &&
+        isOptStr(data, 'customerPhone', 30) &&
+        isValidStr(data, 'items', 1, 400) &&
+        data.amount is number && data.amount >= 0 && data.amount <= 100000000 &&
+        data.status in ['pending', 'confirmed', 'fulfilled', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'paid', 'refunded'] &&
+        isOptStr(data, 'paymentLink', 300);
+    }
+
+    function isValidPrescription(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'patientName', 1, 120) &&
+        isOptStr(data, 'patientPhone', 30) &&
+        isOptInt(data, 'age', 0, 150) &&
+        isOptStr(data, 'gender', 30) &&
+        isOptStr(data, 'diagnosis', 500) &&
+        isOptStr(data, 'medicinesText', 2000) &&
+        isOptStr(data, 'advice', 1000) &&
+        isOptStr(data, 'followupDate', 40) &&
+        isOptStr(data, 'doctor', 120);
+    }
+
+    function isValidNote(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isOptStr(data, 'customerName', 120) &&
+        isOptStr(data, 'customerPhone', 30) &&
+        isValidStr(data, 'body', 1, 2000) &&
+        data.pinned is bool;
+    }
+
+    function isValidContent(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'title', 1, 200) &&
+        isOptStr(data, 'platform', 60) &&
+        isOptInt(data, 'durationSec', 0, 600) &&
+        isOptStr(data, 'hook', 400) &&
+        isOptStr(data, 'cta', 300) &&
+        isOptStr(data, 'postCaption', 1200) &&
+        data.status in ['draft', 'ready', 'scheduled', 'posted'] &&
+        isOptStrList(data, 'hashtags', 20) &&
+        isOptStrList(data, 'scenesText', 12);
+    }
+
+    function isValidResearch(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        isValidStr(data, 'topic', 1, 200) &&
+        isOptStrList(data, 'trendsText', 12) &&
+        isOptStrList(data, 'ideasText', 16) &&
+        isOptStrList(data, 'keywords', 24) &&
+        isOptStrList(data, 'competitorAngles', 12) &&
+        isOptStrList(data, 'bestTimes', 12) &&
+        isOptStrList(data, 'offers', 12);
+    }
+
+    function isValidAudience(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        data.platform in ['instagram', 'facebook', 'youtube', 'whatsapp', 'google'] &&
+        data.followers is int && data.followers >= 0 && data.followers <= 100000000;
+    }
+
+    function isValidAutopilotRun(data, userId) {
+      return data.userId == userId &&
+        isValidId(data.businessId) &&
+        data.status in ['completed', 'partial', 'failed'] &&
+        isOptStrList(data, 'stepsText', 16) &&
+        isOptStr(data, 'summary', 600);
+    }
+
+    match /users/{userId} {
+      allow get, delete: if isOwner(userId);
+
+      match /businesses/{businessId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(businessId);
+        allow create: if isOwner(userId) && isValidId(businessId) &&
+          isValidBusiness(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'name', 'type', 'language', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'name', 'type', 'city', 'website', 'language', 'description',
+            'bookingEnabled', 'autopilotEnabled', 'whatsappNumber', 'whatsappStatus',
+            'instagramHandle', 'instagramFollowers', 'facebookPage', 'facebookFollowers',
+            'aiSummary', 'aiTone', 'aiAudience', 'aiServices', 'aiUsp', 'aiContentPillars',
+            'aiLeadSources', 'aiChannels', 'aiKpis', 'setupPayments', 'setupOrders',
+            'setupFollowers', 'setupReviews', 'growthGoal', 'growthReviewPlan', 'growthRules',
+            'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(businessId) &&
+          isValidBusiness(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'type', 'city', 'website', 'language', 'description',
+            'bookingEnabled', 'autopilotEnabled', 'whatsappNumber', 'whatsappStatus',
+            'instagramHandle', 'instagramFollowers', 'facebookPage', 'facebookFollowers',
+            'aiSummary', 'aiTone', 'aiAudience', 'aiServices', 'aiUsp', 'aiContentPillars',
+            'aiLeadSources', 'aiChannels', 'aiKpis', 'setupPayments', 'setupOrders',
+            'setupFollowers', 'setupReviews', 'growthGoal', 'growthReviewPlan', 'growthRules',
+            'updatedAt'
+          ]);
+      }
+
+      match /leads/{leadId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(leadId);
+        allow create: if isOwner(userId) && isValidId(leadId) &&
+          isValidLead(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'name', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'name', 'phone', 'email', 'source', 'notes',
+            'status', 'aiScore', 'aiReason', 'aiFollowup', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(leadId) &&
+          isValidLead(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'email', 'source', 'notes', 'status',
+            'aiScore', 'aiReason', 'aiFollowup', 'updatedAt'
+          ]);
+      }
+
+      match /appointments/{appointmentId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(appointmentId);
+        allow create: if isOwner(userId) && isValidId(appointmentId) &&
+          isValidAppointment(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'customerName', 'dateLabel', 'slotTime', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'customerName', 'customerPhone', 'service', 'staff',
+            'dateLabel', 'slotTime', 'status', 'source', 'notes', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(appointmentId) &&
+          isValidAppointment(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customerName', 'customerPhone', 'service', 'staff', 'dateLabel',
+            'slotTime', 'status', 'source', 'notes', 'updatedAt'
+          ]);
+      }
+
+      match /orders/{orderId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(orderId);
+        allow create: if isOwner(userId) && isValidId(orderId) &&
+          isValidOrder(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'customerName', 'items', 'amount', 'status', 'paymentStatus', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'customerName', 'customerPhone', 'items', 'amount',
+            'status', 'paymentStatus', 'paymentLink', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(orderId) &&
+          isValidOrder(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customerName', 'customerPhone', 'items', 'amount',
+            'status', 'paymentStatus', 'paymentLink', 'updatedAt'
+          ]);
+      }
+
+      match /prescriptions/{prescriptionId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(prescriptionId);
+        allow create: if isOwner(userId) && isValidId(prescriptionId) &&
+          isValidPrescription(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'patientName', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'patientName', 'patientPhone', 'age', 'gender',
+            'diagnosis', 'medicinesText', 'advice', 'followupDate', 'doctor',
+            'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(prescriptionId) &&
+          isValidPrescription(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'patientName', 'patientPhone', 'age', 'gender', 'diagnosis',
+            'medicinesText', 'advice', 'followupDate', 'doctor', 'updatedAt'
+          ]);
+      }
+
+      match /notes/{noteId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(noteId);
+        allow create: if isOwner(userId) && isValidId(noteId) &&
+          isValidNote(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'body', 'pinned', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'customerName', 'customerPhone', 'body', 'pinned',
+            'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(noteId) &&
+          isValidNote(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'customerName', 'customerPhone', 'body', 'pinned', 'updatedAt'
+          ]);
+      }
+
+      match /content/{contentId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(contentId);
+        allow create: if isOwner(userId) && isValidId(contentId) &&
+          isValidContent(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'title', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'title', 'platform', 'durationSec', 'hook', 'cta',
+            'postCaption', 'status', 'hashtags', 'scenesText', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(contentId) &&
+          isValidContent(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'platform', 'durationSec', 'hook', 'cta',
+            'postCaption', 'status', 'hashtags', 'scenesText', 'updatedAt'
+          ]);
+      }
+
+      match /research/{researchId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(researchId);
+        allow create: if isOwner(userId) && isValidId(researchId) &&
+          isValidResearch(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'topic', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'topic', 'trendsText', 'ideasText', 'keywords',
+            'competitorAngles', 'bestTimes', 'offers', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(researchId) &&
+          isValidResearch(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'topic', 'trendsText', 'ideasText', 'keywords', 'competitorAngles',
+            'bestTimes', 'offers', 'updatedAt'
+          ]);
+      }
+
+      match /audience/{audienceId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(audienceId);
+        allow create: if isOwner(userId) && isValidId(audienceId) &&
+          isValidAudience(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'platform', 'followers', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'platform', 'followers', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(audienceId) &&
+          isValidAudience(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'platform', 'followers', 'updatedAt'
+          ]);
+      }
+
+      match /autopilotRuns/{runId} {
+        allow list: if isOwner(userId);
+        allow get, delete: if isOwner(userId) && isValidId(runId);
+        allow create: if isOwner(userId) && isValidId(runId) &&
+          isValidAutopilotRun(incoming(), userId) &&
+          isValidTime(incoming().createdAt) &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().keys().hasAll(['userId', 'businessId', 'status', 'summary', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly([
+            'userId', 'businessId', 'status', 'stepsText', 'summary', 'createdAt', 'updatedAt'
+          ]);
+        allow update: if isOwner(userId) && isValidId(runId) &&
+          isValidAutopilotRun(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().businessId == existing().businessId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTime(incoming().updatedAt) &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'stepsText', 'summary', 'updatedAt'
+          ]);
+      }
+    }
+  }
+}

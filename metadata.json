@@ -1,0 +1,6 @@
+{
+  "name": "Upness.ai",
+  "description": "AI marketing and operations autopilot for local businesses (salon, clinic, restaurant, cafe, gym, retail, real estate, coaching, and more).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
